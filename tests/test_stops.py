@@ -34,3 +34,10 @@ def test_bad_limit_is_rejected():
     with pytest.raises(ValueError):
         find_stops_near(FAKE_STOPS, *CITY_HALL, limit=0)
 
+def test_limit_bigger_than_the_list():
+    results = find_stops_near(FAKE_STOPS, *CITY_HALL, limit=10)
+    assert len(results) == 3
+
+def test_empty_stop_list():
+    results = find_stops_near([], *CITY_HALL)
+    assert results == []
