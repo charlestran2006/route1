@@ -7,7 +7,9 @@ authors = [
     { name = "lebooboobear", email = "lofferyy@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "truststore>=0.10.5",
+]
 
 [project.scripts]
 route1 = "route1:main"
