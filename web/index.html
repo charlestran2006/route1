@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>route1</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+  <style>
+    body { margin: 0; }
+    #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    const map = new maplibregl.Map({
+      container: "map",
+      center: [-75.1652, 39.9526], // [longitude, latitude]: note the order!
+      zoom: 12,
+      style: {
+        version: 8,
+        sources: {
+          osm: {
+            type: "raster",
+            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            attribution: "© OpenStreetMap contributors",
+          },
+        },
+        layers: [{ id: "osm", type: "raster", source: "osm" }],
+      },
+    });
+
+    map.on("error", (e) => console.error("map error:", e.error));
+
+    map.on("load", async () => {
+      // Ask the server for stops.json and wait for it, then read it as JSON.
+      const response = await fetch("stops.json");
+      const stops = await response.json();
+
+      // Turn each stop into a GeoJSON "Feature" (a point the map understands).
+      const features = stops.map((stop) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [stop.lon, stop.lat] },
+        properties: { name: stop.name },
+      }));
+
+      map.addSource("stops", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: features },
+      });
+
+      map.addLayer({
+        id: "stops-dots",
+        type: "circle",
+        source: "stops",
+        paint: { "circle-radius": 3, "circle-color": "#f97316" },
+      });
+    });
+  </script>
+</body>
+</html>
