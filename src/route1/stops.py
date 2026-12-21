@@ -57,3 +57,18 @@ def find_stops_near(
     ]
     with_distance.sort(key=lambda pair: pair[1])
     return with_distance[:limit]
+
+
+def stops_within(
+    stops: list[dict], lat: float, lon: float, radius_m: float
+) -> list[tuple[dict, float]]:
+    """Return every stop within `radius_m` meters as (stop, distance), closest first."""
+    if radius_m < 0:
+        raise ValueError("radius_m can't be negative")
+    nearby = []
+    for stop in stops:
+        meters = distance_m(lat, lon, float(stop["stop_lat"]), float(stop["stop_lon"]))
+        if meters <= radius_m:
+            nearby.append((stop, meters))
+    nearby.sort(key=lambda pair: pair[1])
+    return nearby
