@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <title>route1</title>
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" />
-  <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@6/dist/maplibre-gl.js"></script>
   <style>
     body { margin: 0; }
     #map { position: absolute; top: 0; bottom: 0; width: 100%; }
@@ -31,8 +31,6 @@
       },
     });
 
-    map.on("error", (e) => console.error("map error:", e.error));
-
     map.on("load", async () => {
       // Ask the server for stops.json and wait for it, then read it as JSON.
       const response = await fetch("stops.json");
@@ -56,6 +54,50 @@
         source: "stops",
         paint: { "circle-radius": 3, "circle-color": "#f97316" },
       });
+
+      // Live buses: start empty, then refill every 15 seconds.
+      map.addSource("vehicles", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: "vehicles-dots",
+        type: "circle",
+        source: "vehicles",
+        paint: {
+          "circle-radius": 6,
+          "circle-color": "#2563eb",
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.5,
+        },
+      });
+
+      map.on("click", "vehicles-dots", (e) => {
+        const props = e.features[0].properties;
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setText(`Route ${props.route} (bus ${props.bus})`)
+          .addTo(map);
+      });
+
+      async function refreshBuses() {
+        try {
+          const response = await fetch("/vehicles");
+          if (!response.ok) throw new Error(`server said ${response.status}`);
+          const buses = await response.json();
+          const features = buses.map((bus) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [bus.lon, bus.lat] },
+            properties: { route: bus.route_id, bus: bus.vehicle_id },
+          }));
+          map.getSource("vehicles").setData({ type: "FeatureCollection", features });
+        } catch (error) {
+          console.error("could not refresh buses:", error);
+        }
+      }
+
+      refreshBuses();
+      setInterval(refreshBuses, 15000);
     });
   </script>
 </body>

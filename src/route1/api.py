@@ -1,8 +1,10 @@
 """route1's web API. Run it with: uv run uvicorn route1.api:app --reload"""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from route1.stops import download_gtfs, find_stops_near, load_bus_stops
@@ -59,4 +61,12 @@ def stops_near(
 @app.get("/vehicles", response_model=list[Vehicle])
 def vehicles():
     """Every bus that is reporting its position right now."""
-    return fetch_vehicles()
+    try:
+        return fetch_vehicles()
+    except OSError as error:  # network trouble, SEPTA down, timeout
+        raise HTTPException(status_code=502, detail="SEPTA's live feed is unavailable") from error
+
+
+# Serve the map page at "/". This goes LAST so the API routes above win first.
+WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
