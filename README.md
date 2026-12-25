@@ -22,15 +22,13 @@ pip install -e .
 
 ## Run the map
 
-Generate the stop data (downloads the SEPTA GTFS feed), then serve the `web` folder:
-
 ```
-uv run python scripts/export_stops.py     # or: python scripts/export_stops.py
-cd web
-python -m http.server 8000
+uv run uvicorn route1.api:app --reload
 ```
 
-Open http://localhost:8000/. The map library (MapLibre) loads from a CDN, so no npm install is needed.
+Open http://localhost:8000/. This one server serves the map page and the API (`/vehicles` for the live blue buses, `/stops/near`). Don't use `python -m http.server`: it has no `/vehicles`, so no blue dots.
+
+The orange stop dots come from `web/stops.json`; regenerate it with `uv run python scripts/export_stops.py`. MapLibre loads from a CDN, so no npm install is needed.
 
 ## Tests
 
