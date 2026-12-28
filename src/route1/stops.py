@@ -25,14 +25,21 @@ def download_gtfs(zip_path: Path = ZIP_PATH) -> None:
 
 
 def load_bus_stops(zip_path: Path = ZIP_PATH) -> list[dict]:
-    """Read the real stops from stops.txt in the bus feed (a zip inside the zip)."""
+    """Read the real stops from stops.txt in the bus feed."""
+    # location_type 0 (or blank) = a real stop; skip stairs, entrances, stations
+    return [
+        row
+        for row in read_bus_table("stops.txt", zip_path)
+        if row["location_type"] in ("", "0")
+    ]
+
+def read_bus_table(name: str, zip_path: Path = ZIP_PATH):
+    """Yield the rows of one file in the bus feed, such as trips.txt."""
     with zipfile.ZipFile(zip_path) as outer:
         bus_zip_bytes = outer.read("google_bus.zip")
     with zipfile.ZipFile(io.BytesIO(bus_zip_bytes)) as bus:
-        with bus.open("stops.txt") as f:
-            reader = csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
-            # location_type 0 (or blank) = a real stop; skip stairs, entrances, stations
-            return [row for row in reader if row["location_type"] in ("", "0")]
+        with bus.open(name) as f:
+            yield from csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig"))
 
 
 def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
