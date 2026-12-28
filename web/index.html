@@ -6,12 +6,14 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
   <style>
+    #route { position: absolute; top: 10px; left: 10px; z-index: 1; padding: 6px; font-size: 16px; }
     body { margin: 0; }
     #map { position: absolute; top: 0; bottom: 0; width: 100%; }
   </style>
 </head>
 <body>
   <div id="map"></div>
+  <select id="route"><option value="">All routes</option></select>
   <script>
     const map = new maplibregl.Map({
       container: "map",
@@ -42,7 +44,7 @@
       const features = stops.map((stop) => ({
         type: "Feature",
         geometry: { type: "Point", coordinates: [stop.lon, stop.lat] },
-        properties: { name: stop.name },
+        properties: { id: stop.id, name: stop.name },
       }));
 
       map.addSource("stops", {
@@ -50,12 +52,52 @@
         data: { type: "FeatureCollection", features: features },
       });
 
+      const empty = { type: "FeatureCollection", features: [] };
+      map.addSource("route", { type: "geojson", data: empty });
+      map.addLayer({
+        id: "route-line",
+        type: "line",
+        source: "route",
+        paint: { "line-width": 4, "line-color": "#1e3a8a" },
+      });
       map.addLayer({
         id: "stops-dots",
         type: "circle",
         source: "stops",
         paint: { "circle-radius": 3, "circle-color": "#f97316" },
       });
+    
+    const routes = await (await fetch("routes.json")).json();
+    const allLines = {
+      type: "Feature",
+      geometry: { type: "MultiLineString", coordinates: routes.flatMap((r) => r.lines) },
+      properties: {},
+    };
+    map.getSource("route").setData(allLines);
+    const select = document.getElementById("route");
+    routes.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    routes.forEach((r) => select.add(new Option(r.id, r.id)));
+
+    select.addEventListener("change", () => {
+      const route = routes.find((r) => r.id === select.value);
+
+      if (!route) { // "All routes"
+        map.getSource("route").setData(allLines);
+        map.setFilter("stops-dots", null);
+        return;
+      }
+
+      map.getSource("route").setData({
+        type: "Feature",
+        geometry: { type: "MultiLineString", coordinates: route.lines },
+        properties: {},
+      });
+      map.setFilter("stops-dots", ["in", ["get", "id"], ["literal", route.stop_ids]]);
+
+      const bounds = new maplibregl.LngLatBounds();
+      route.lines.flat().forEach((point) => bounds.extend(point));
+      map.fitBounds(bounds, { padding: 40 });
+    });
     });
   </script>
 </body>
